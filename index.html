@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Medication Adherence App</title>
+<style>
+body {
+  font-family: Arial;
+  background: #f0f4f8;
+  margin: 0;
+  padding: 20px;
+  color: #333;
+  text-align: center;
+}
+h2 { margin-bottom: 10px; }
+#medForm input, #medForm button { padding: 8px; margin: 5px; border-radius: 6px; border: 1px solid #ccc; }
+button { cursor: pointer; }
+#medList { margin-top: 20px; display:flex; flex-direction: column; align-items:center; }
+.medItem { background: #fff; padding: 10px 15px; margin: 5px; border-radius: 10px; width: 90%; max-width: 400px; display:flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+.medItem.taken { background:#d4edda; } 
+.medItem.missed { background:#f8d7da; } 
+#exportBtn { margin-top: 15px; padding: 10px 20px; background:#007bff; color:white; border:none; border-radius:8px; }
+</style>
+</head>
+<body>
+
+<h2>💊 Medication Adherence Tracker</h2>
+
+<div id="medForm">
+  <input id="medName" placeholder="Medicine Name">
+  <input id="dose" placeholder="Dose">
+  <input id="time" type="time">
+  <button onclick="addMed()">Add Medication</button>
+</div>
+
+<div id="medList"></div>
+
+<button id="exportBtn" onclick="exportCSV()">Export Adherence Report</button>
+
+<script>
+// ===== DATA =====
+let meds = JSON.parse(localStorage.getItem('meds') || '[]');
+
+// ===== FUNCTIONS =====
+function save() {
+  localStorage.setItem('meds', JSON.stringify(meds));
+}
+
+function addMed() {
+  const name = document.getElementById('medName').value.trim();
+  const dose = document.getElementById('dose').value.trim();
+  const time = document.getElementById('time').value;
+  if (!name || !dose || !time) { alert('Fill all fields'); return; }
+  meds.push({name, dose, time, taken: false, date: getToday()});
+  save();
+  render();
+  document.getElementById('medName').value = '';
+  document.getElementById('dose').value = '';
+  document.getElementById('time').value = '';
+}
+
+function getToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+}
+
+function markTaken(index) {
+  meds[index].taken = !meds[index].taken;
+  meds[index].date = getToday();
+  save();
+  render();
+}
+
+function render() {
+  const list = document.getElementById('medList');
+  list.innerHTML = '';
+  meds.forEach((m, i) => {
+    const item = document.createElement('div');
+    item.className = 'medItem ' + (m.taken ? 'taken' : 'missed');
+    const text = document.createElement('span');
+    text.textContent = `${m.name} - ${m.dose} at ${m.time}`;
+    const btn = document.createElement('button');
+    btn.textContent = m.taken ? '✔️ Taken' : '❌ Pending';
+    btn.onclick = () => markTaken(i);
+    item.appendChild(text);
+    item.appendChild(btn);
+    list.appendChild(item);
+  });
+}
+
+// ===== REMINDERS =====
+setInterval(() => {
+  const now = new Date();
+  const currTime = now.toTimeString().substr(0,5);
+  meds.forEach((m, i) => {
+    if (!m.taken && m.time === currTime && m.date === getToday()) {
+      alert(`Reminder: Take ${m.name} (${m.dose}) now`);
+    }
+  });
+}, 60000); // check every minute
+
+// ===== EXPORT CSV =====
+function exportCSV() {
+  let csv = 'Medicine,Dose,Time,Taken,Date\n';
+  meds.forEach(m => {
+    csv += `${m.name},${m.dose},${m.time},${m.taken ? 'Yes' : 'No'},${m.date}\n`;
+  });
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `medication_adherence_${getToday()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ===== INIT =====
+render();
+</script>
+
+</body>
+</html>
